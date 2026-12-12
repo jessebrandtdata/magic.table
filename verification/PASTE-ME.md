@@ -51,8 +51,13 @@ sheet shows `#N/A`.
   become formulas over the column's range, and under `group_by()` their
   `SUMIFS`-family forms. A lookup (`left_join()`) is `INDEX(...MATCH(...,0))`.
 - Operands are defensively parenthesized (`=(C2)/(D2)`) — noisy but correct.
-- Grouped criteria use the `*IFS` functions, which compare text without regard
-  to case: groups `"a"` and `"A"` are one group in the sheet, two in R.
+- Where the sheet can differ from R:
+  - Grouped criteria use the `*IFS` functions, which compare text without
+    regard to case and treat `*`, `?` and a leading `<`, `>` or `=` in a group
+    value as patterns: groups `"a"` and `"A"` are one group in the sheet, two
+    in R. A missing (blank) group value does not match itself.
+  - Aggregates skip blank cells, as with `na.rm = TRUE`; R without it gives NA.
+  - A lookup of a blank cell in the other sheet returns 0, not a missing value.
 
 ## The narrated walkthrough
 

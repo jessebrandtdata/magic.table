@@ -111,5 +111,5 @@ test_that("walk_expr translates curated math/stat fns", {
   expect_equal(walk_expr(quote(sqrt(sales)),       schema, row_n = 4L), "SQRT(B4)")
   expect_equal(walk_expr(quote(pmin(sales, cost)), schema, row_n = 4L), "MIN(B4,C4)")
   expect_equal(walk_expr(quote(pmax(sales, cost)), schema, row_n = 4L), "MAX(B4,C4)")
-  expect_equal(walk_expr(quote(is.na(sales)),      schema, row_n = 4L), "ISBLANK(B4)")
+  expect_equal(walk_expr(quote(is.na(sales)),      schema, row_n = 4L), "OR(ISBLANK(B4),ISNA(B4))")
 })

@@ -81,7 +81,8 @@ write_excel <- function(x, path, sheet = "Sheet1", start_row = 1L,
 
   .xlsx_write_cells(cells, path, sheet, start_row)
   x$backend <- list(type = "excel", path = path, sheet = sheet,
-                    start_row = start_row, snapshot = .file_snapshot(path))
+                    start_row = start_row, snapshot = .file_snapshot(path),
+                    written = .written_state(x))
   invisible(x)
 }
 

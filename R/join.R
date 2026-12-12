@@ -44,6 +44,10 @@ left_join.magic.table <- function(x, y, by = NULL, ...) {
   }
   x_cols <- provenance(x)$column
   y_prov <- provenance(y)
+  if (!identical(.written_state(y), y$backend$written)) {
+    stop("`y` has changed since it was written, so its sheet no longer holds ",
+         "what it describes; write `y` again first.", call. = FALSE)
+  }
   y_cols <- y_prov$column
 
   if (is.null(by)) {
@@ -76,6 +80,11 @@ left_join.magic.table <- function(x, y, by = NULL, ...) {
   if (anyDuplicated(keys)) {
     stop("key column `", y_key, "` of `y` has repeated values; a lookup ",
          "returns only the first match.", call. = FALSE)
+  }
+  if (is.character(keys) && anyDuplicated(tolower(keys))) {
+    stop("key column `", y_key, "` of `y` has values that differ only in ",
+         "case; spreadsheet lookups ignore case, so they would collide.",
+         call. = FALSE)
   }
   added <- setdiff(y_cols, y_key)
   clash <- intersect(added, x_cols)
@@ -110,6 +119,12 @@ left_join.magic.table <- function(x, y, by = NULL, ...) {
          range(op$y_key), ",0))")
 }
 
+# What a writer wrote: the column provenance and the source data. left_join()
+# compares a table's current state with this to refuse a `y` changed since.
+.written_state <- function(x) {
+  list(provenance = provenance(x), data = rlang::hash(x$data))
+}
+
 # Writers call this: every lookup must point into the workbook being written,
 # at a sheet other than the one being written.
 .check_join_targets <- function(x, type, same_target, sheet) {
@@ -121,7 +136,7 @@ left_join.magic.table <- function(x, y, by = NULL, ...) {
            "workbook; write it to the workbook that holds '", lk$sheet, "'.",
            call. = FALSE)
     }
-    if (identical(lk$sheet, sheet)) {
+    if (identical(tolower(lk$sheet), tolower(sheet))) {
       stop("`x` looks up columns in sheet '", sheet, "'; write it to a ",
            "different sheet.", call. = FALSE)
     }

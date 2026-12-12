@@ -22,7 +22,7 @@ test_that("text functions", {
   expect_equal(w(quote(nchar(name))), "LEN(D2)")
   expect_equal(w(quote(toupper(name))), "UPPER(D2)")
   expect_equal(w(quote(tolower(name))), "LOWER(D2)")
-  expect_equal(w(quote(substr(name, 2, 4))), "MID(D2,2,(4)-(2)+1)")
+  expect_equal(w(quote(substr(name, 2, 4))), "MID(D2,MAX(2,1),MAX(0,(4)-MAX(2,1)+1))")
   expect_equal(w(quote(paste0(region, "-", name))), 'CONCATENATE(A2,"-",D2)')
   expect_equal(w(quote(paste(region, name))), 'CONCATENATE(A2," ",D2)')
   expect_equal(w(quote(paste(region, name, sep = "/"))), 'CONCATENATE(A2,"/",D2)')
@@ -38,7 +38,7 @@ test_that("conditionals", {
                'IF((B2)>(10),"big","small")')
   expect_equal(w(quote(case_when(sales > 10 ~ "big"))), 'IF((B2)>(10),"big",NA())')
   expect_equal(w(quote(coalesce(sales, cost, 0))),
-               "IF(ISBLANK(B2),IF(ISBLANK(C2),0,C2),B2)")
+               "IF(OR(ISBLANK(B2),ISNA(B2)),IF(OR(ISBLANK(C2),ISNA(C2)),0,C2),B2)")
   expect_equal(w(quote(between(sales, 1, 9))), "AND((B2)>=(1),(B2)<=(9))")
 })
 
@@ -58,4 +58,20 @@ test_that("register_sheet_translator(quoted = TRUE) hands over expressions", {
   expect_equal(w(quote(spread(sales))), "MAX($B$2:$B$5)-MIN($B$2:$B$5)")
   expect_error(register_sheet_translator("x", identity, quoted = NA),
                "`quoted` must be a single TRUE or FALSE")
+})
+
+test_that("is.na and coalesce catch #N/A as well as blank cells", {
+  expect_equal(w(quote(is.na(sales))), "OR(ISBLANK(B2),ISNA(B2))")
+  expect_equal(w(quote(coalesce(sales, 0))),
+               "IF(OR(ISBLANK(B2),ISNA(B2)),0,B2)")
+  df <- data.frame(x = c(1, 2))
+  cells <- magic.table(df) |>
+    dplyr::mutate(c = coalesce(lag(x), 0)) |>
+    as_sheet_cells()
+  expect_equal(as.character(cells$c)[1], "=IF(OR(ISBLANK(NA()),ISNA(NA())),0,NA())")
+})
+
+test_that("substr clamps start below 1 and an empty range like R", {
+  expect_equal(w(quote(substr(name, 0, 2))),
+               "MID(D2,MAX(0,1),MAX(0,(2)-MAX(0,1)+1))")
 })

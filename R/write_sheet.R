@@ -167,7 +167,8 @@ write_sheet <- function(x, ss, sheet, start_row = 1L, overwrite = FALSE,
 
   .writer(ss, data = cells, range = anchor)
   x$backend <- list(type = "gsheet", ss = ss, sheet = sheet,
-                    start_row = start_row, snapshot = snapshot)
+                    start_row = start_row, snapshot = snapshot,
+                    written = .written_state(x))
   invisible(x)
 }
 

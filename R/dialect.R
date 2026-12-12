@@ -164,7 +164,12 @@ register_sheet_translator <- function(name, fn, quoted = FALSE) {
   the$translators[["pmax"]]  <- .fn_call("MAX")
 
   # Predicates
-  the$translators[["is.na"]] <- .fn_call("ISBLANK")
+  # A missing value in the sheet is a blank cell or #N/A (from NA(), lag(),
+  # an unmatched lookup); ISBLANK alone misses the second.
+  the$translators[["is.na"]] <- function(args, ctx) {
+    .arity(args, 1L, "is.na")
+    .is_missing(args[[1]])
+  }
 
   # More math
   the$translators[["log"]] <- function(args, ctx) {
@@ -196,8 +201,11 @@ register_sheet_translator <- function(name, fn, quoted = FALSE) {
   the$translators[["tolower"]] <- .fn_call("LOWER")
   the$translators[["substr"]]  <- function(args, ctx) {
     .arity(args, 3L, "substr")
-    paste0("MID(", args[[1]], ",", args[[2]], ",(", args[[3]], ")-(",
-           args[[2]], ")+1)")
+    # R starts at 1 when start < 1 and returns "" when stop < start; MID
+    # errors on both, so clamp.
+    start <- paste0("MAX(", args[[2]], ",1)")
+    paste0("MID(", args[[1]], ",", start, ",MAX(0,(", args[[3]], ")-", start,
+           "+1))")
   }
   the$translators[["paste0"]]  <- function(args, ctx) {
     .no_collapse(args, "paste0")
@@ -226,7 +234,7 @@ register_sheet_translator <- function(name, fn, quoted = FALSE) {
     }
     out <- args[[length(args)]]
     for (a in rev(args[-length(args)])) {
-      out <- paste0("IF(ISBLANK(", a, "),", out, ",", a, ")")
+      out <- paste0("IF(", .is_missing(a), ",", out, ",", a, ")")
     }
     out
   }
@@ -238,6 +246,11 @@ register_sheet_translator <- function(name, fn, quoted = FALSE) {
   the$translators[["%in%"]] <- structure(.in_translator, quoted = TRUE)
 
   .install_column_translators()
+}
+
+# The formula test for a missing value: a blank cell or #N/A.
+.is_missing <- function(a) {
+  paste0("OR(ISBLANK(", a, "),ISNA(", a, "))")
 }
 
 # Stop unless a translator got exactly `n` arguments.

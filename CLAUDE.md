@@ -59,9 +59,13 @@ A writer returns the magic.table bound to its target, invisibly, so the
 caller keeps the binding by capturing the result:
 
 - Google Sheets: `backend = list(type = "gsheet", ss, sheet, start_row,
-  snapshot)`, snapshot = the written cells as strings.
-- Excel: `backend = list(type = "excel", path, sheet, start_row, snapshot)`,
-  snapshot = the file's md5 as written.
+  snapshot, written)`, snapshot = the written cells as strings.
+- Excel: `backend = list(type = "excel", path, sheet, start_row, snapshot,
+  written)`, snapshot = the file's md5 as written.
+
+`written` is the table's provenance and a hash of its source data at the
+write; `left_join()` refuses a `y` whose current state differs, since its
+sheet no longer holds what it describes.
 
 A re-write to the *same* target compares the live state against the snapshot
 and, if it differs, refuses with a warning and returns the input unchanged.

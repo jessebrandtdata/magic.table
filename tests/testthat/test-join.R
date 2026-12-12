@@ -79,6 +79,34 @@ test_that("left_join refuses what a lookup cannot express", {
                "must be one of its source columns")
 })
 
+test_that("left_join refuses a y changed since it was written", {
+  path <- withr::local_tempfile(fileext = ".xlsx")
+  prices <- written_prices(path)
+  orders <- magic.table(orders_df)
+  expect_error(dplyr::left_join(orders, prices |> dplyr::mutate(w = price * 2), by = "sku"),
+               "`y` has changed since it was written")
+  grown <- prices
+  grown$data <- rbind(grown$data, data.frame(sku = "d", price = 9, unit = "ea"))
+  expect_error(dplyr::left_join(orders, grown, by = "sku"),
+               "`y` has changed since it was written")
+  # written again, it joins
+  again <- prices |> dplyr::mutate(w = price * 2) |>
+    write_excel(path, sheet = "Prices", overwrite = TRUE)
+  cells <- dplyr::left_join(orders, again, by = "sku") |> as_sheet_cells()
+  expect_true("w" %in% names(cells))
+})
+
+test_that("lookups match keys and sheet names regardless of case, as spreadsheets do", {
+  path <- withr::local_tempfile(fileext = ".xlsx")
+  cased <- magic.table(data.frame(sku = c("a", "A"), price = 1:2)) |>
+    write_excel(path, sheet = "Cased")
+  expect_error(dplyr::left_join(magic.table(orders_df), cased, by = "sku"),
+               "differ only in case")
+  prices <- written_prices(path)
+  orders <- magic.table(orders_df) |> dplyr::left_join(prices, by = "sku")
+  expect_error(write_excel(orders, path, sheet = "PRICES"), "different sheet")
+})
+
 test_that("write_excel writes the lookup into the same workbook, other sheet only", {
   path <- withr::local_tempfile(fileext = ".xlsx")
   prices <- written_prices(path)
