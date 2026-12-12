@@ -11,15 +11,17 @@ provenance(x)
 }
 \value{
 A tibble with columns \code{column} (character), \code{origin}
-(\code{"source"}/\code{"computed"}), and \code{expr} (the deparsed defining expression,
-\code{NA} for source columns).
+(\code{"source"}/\code{"computed"}/\code{"joined"}), and \code{expr} (the deparsed defining
+expression, \code{NA} for source columns).
 }
 \description{
 Returns, for each column the table will have, whether it is an original
-(\code{"source"}) column or one \code{"computed"} by a recorded
-\link[dplyr:mutate]{mutate()}, and — for computed columns — the expression that
-defines it. This is \emph{derived} on demand from the table's data and recorded
-ops; no provenance state is stored separately.
+(\code{"source"}) column, one \code{"computed"} by a recorded
+\link[dplyr:mutate]{mutate()}, or one \code{"joined"} in by
+\link[dplyr:left_join]{left_join()}, and the expression that defines it (for a
+joined column, the equivalent \code{y$col[match(key, y$key)]}). This is
+\emph{derived} on demand from the table's data and recorded ops; no provenance
+state is stored separately.
 }
 \details{
 Columns appear in their final order: original columns first, then any new

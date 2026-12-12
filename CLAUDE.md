@@ -21,17 +21,30 @@ changes the behavior.
   option, not a plan. Both `magic.table(df)` (mirrors `data.frame()`) and
   `as.magic.table(x)` (the coercer, idempotent on a magic.table) are exported.
 - `R/mutate.R` — `mutate.magic.table()` captures its named arguments as
-  quosures into one `mutate` op. Nothing is evaluated. `mutate` is the only
-  recorded verb.
+  quosures into one `mutate` op (with its `.by` groups, if any). Nothing is
+  evaluated.
+- `R/group_by.R` — `group_by()` / `ungroup()` record a `group_by` op holding
+  the full set of grouping columns in effect. dplyr resolves the selection,
+  against a zero-row stand-in with the table's column names.
+- `R/join.R` — `left_join()` records a `join` op: the key, the columns added,
+  and where `y` was written (type, target, sheet, data rows, column letters).
+  `y` must already be written; the writers check that `x` goes to another
+  sheet of the same workbook.
 - `R/provenance.R` — `provenance()` derives a per-column `source` / `computed`
-  view with the defining expression from `data` + `ops`. No separate state.
-- `R/translate.R` + `R/dialect.R` — the pure expression → A1 translator. A
-  bare column symbol becomes the current row's cell; calls dispatch through
-  the registry `register_sheet_translator()` / `sheet_translators()` edit.
-  Whole-column aggregates are not built in; the demo registers a `mean`
-  translator to show how.
+  / `joined` view with the defining expression from `data` + `ops`. No
+  separate state.
+- `R/translate.R` + `R/dialect.R` + `R/dialect-columns.R` — the pure
+  expression → A1 translator. A bare column symbol becomes the current row's
+  cell; calls dispatch through the registry `register_sheet_translator()` /
+  `sheet_translators()` edit. A translator registered `quoted = TRUE` gets the
+  unevaluated arguments and the `ctx` helpers (`cell`, `range`,
+  `group_criteria`, `group_rows`); the whole-column functions in
+  `dialect-columns.R` (`sum`, `cumsum`, `lag`, ...) are built that way, with
+  `SUMIFS`-family forms when grouped.
 - `R/write_sheet.R` — `as_sheet_cells()` materializes the formula grid as a
-  tibble (pure, no auth: the testability lever for everything), and
+  tibble (pure, no auth: the testability lever for everything), walking the
+  ops in order and tracking the groups in effect and which columns still hold
+  known values (grouped `lag()` needs them), and
   `write_sheet()` is the Google Sheets backend. Its I/O is injectable
   (`.writer`, `.reader`) so the reconciliation tests run offline.
 - `R/write_excel.R` — the Excel backend, consuming the same cells. An existing

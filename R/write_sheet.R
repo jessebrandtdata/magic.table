@@ -33,29 +33,58 @@ as_sheet_cells <- function(x, start_row = 1L) {
 
   data <- x$data
   n_rows <- nrow(data)
-  data_first_row <- start_row + 1L
-  data_rows <- seq.int(data_first_row, length.out = n_rows)
+  first_row <- start_row + 1L
+  last_row <- start_row + n_rows
+  data_rows <- seq.int(first_row, length.out = n_rows)
 
   schema <- stats::setNames(col_letter(seq_along(data)), names(data))
+  add_column <- function(nm) {
+    if (!nm %in% names(schema)) {
+      schema <<- c(schema, stats::setNames(col_letter(length(schema) + 1L), nm))
+    }
+  }
+  groups <- character()
+  known <- names(data)  # columns whose values are known in R, not formulas
 
   for (op in x$ops) {
-    if (op$verb != "mutate") {
-      stop("unsupported recorded op verb: ", op$verb, call. = FALSE)
-    }
-    for (nm in names(op$cols)) {
-      q <- op$cols[[nm]]
-      expr <- rlang::quo_get_expr(q)
-      formulas <- vapply(data_rows, function(r) {
-        paste0("=", walk_expr(expr, schema, row_n = r))
-      }, character(1))
-      data[[nm]] <- googlesheets4::gs4_formula(formulas)
-      if (!nm %in% names(schema)) {
-        schema <- c(schema,
-                    stats::setNames(col_letter(length(schema) + 1L), nm))
+    if (op$verb == "group_by") {
+      groups <- op$groups
+    } else if (op$verb == "mutate") {
+      g <- if (is.null(op$by)) groups else op$by
+      for (nm in names(op$cols)) {
+        expr <- rlang::quo_get_expr(op$cols[[nm]])
+        ids <- .group_ids(data, g, known)
+        formulas <- vapply(data_rows, function(r) {
+          paste0("=", walk_expr(expr, schema, row_n = r, first_row = first_row,
+                                last_row = last_row, groups = g, group_ids = ids))
+        }, character(1))
+        data[[nm]] <- googlesheets4::gs4_formula(formulas)
+        known <- setdiff(known, nm)
+        add_column(nm)
       }
+    } else if (op$verb == "join") {
+      for (nm in op$cols) {
+        formulas <- vapply(data_rows, function(r) .join_formula(op, nm, schema, r),
+                           character(1))
+        data[[nm]] <- googlesheets4::gs4_formula(formulas)
+        add_column(nm)
+      }
+    } else {
+      stop("unsupported recorded op verb: ", op$verb, call. = FALSE)
     }
   }
   tibble::as_tibble(data)
+}
+
+# An integer group id per data row from the grouping columns' values, or NULL
+# when a grouping column holds formulas (its values are not known in R).
+.group_ids <- function(data, groups, known) {
+  if (!length(groups) || !all(groups %in% known)) return(NULL)
+  keys <- lapply(data[groups], function(v) {
+    ifelse(is.na(v), "\u0001NA", as.character(v))
+  })
+  key <- do.call(paste, c(keys, sep = "\u001f"))
+  match(key, unique(key))
 }
 
 #' Write a magic.table to a Google Sheet as live formulas
@@ -113,6 +142,7 @@ write_sheet <- function(x, ss, sheet, start_row = 1L, overwrite = FALSE,
     stop("`overwrite` must be a single TRUE or FALSE.", call. = FALSE)
   }
 
+  .check_join_targets(x, "gsheet", function(t) .same_ss(t, ss), sheet)
   cells <- as_sheet_cells(x, start_row = start_row)
   start_row <- as.integer(start_row)
   anchor <- paste0(sheet, "!A", start_row)
@@ -139,6 +169,14 @@ write_sheet <- function(x, ss, sheet, start_row = 1L, overwrite = FALSE,
   x$backend <- list(type = "gsheet", ss = ss, sheet = sheet,
                     start_row = start_row, snapshot = snapshot)
   invisible(x)
+}
+
+# Do two Google Sheets identifiers (URL, id, dribble) name the same file?
+.same_ss <- function(a, b) {
+  id <- function(s) tryCatch(as.character(googlesheets4::as_sheets_id(s)),
+                             error = function(e) NULL)
+  ia <- id(a)
+  !is.null(ia) && identical(ia, id(b))
 }
 
 # Character representation of a cell tibble, column-major. Formula cells render

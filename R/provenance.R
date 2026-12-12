@@ -1,10 +1,12 @@
 #' Column provenance of a magic.table
 #'
 #' Returns, for each column the table will have, whether it is an original
-#' (`"source"`) column or one `"computed"` by a recorded
-#' [mutate()][dplyr::mutate], and — for computed columns — the expression that
-#' defines it. This is *derived* on demand from the table's data and recorded
-#' ops; no provenance state is stored separately.
+#' (`"source"`) column, one `"computed"` by a recorded
+#' [mutate()][dplyr::mutate], or one `"joined"` in by
+#' [left_join()][dplyr::left_join], and the expression that defines it (for a
+#' joined column, the equivalent `y$col[match(key, y$key)]`). This is
+#' *derived* on demand from the table's data and recorded ops; no provenance
+#' state is stored separately.
 #'
 #' Columns appear in their final order: original columns first, then any new
 #' computed columns in the order they were recorded. Overwriting an existing
@@ -14,8 +16,8 @@
 #' @param x A [magic.table].
 #'
 #' @return A tibble with columns `column` (character), `origin`
-#'   (`"source"`/`"computed"`), and `expr` (the deparsed defining expression,
-#'   `NA` for source columns).
+#'   (`"source"`/`"computed"`/`"joined"`), and `expr` (the deparsed defining
+#'   expression, `NA` for source columns).
 #'
 #' @examples
 #' magic.table(data.frame(sales = c(10, 20), cost = c(4, 8))) |>
@@ -32,7 +34,19 @@ provenance <- function(x) {
   expr_chr <- rep(NA_character_, length(cols))
 
   for (op in x$ops) {
-    if (op$verb != "mutate") next  # only mutate is recorded today
+    if (op$verb == "join") {
+      sheet <- deparse(as.symbol(op$lookup$sheet))
+      for (nm in op$cols) {
+        cols     <- c(cols, nm)
+        origin   <- c(origin, "joined")
+        expr_chr <- c(expr_chr, paste0(
+          sheet, "$", deparse(as.symbol(nm)), "[match(",
+          deparse(as.symbol(op$x_key)), ", ", sheet, "$",
+          deparse(as.symbol(op$y_key)), ")]"))
+      }
+      next
+    }
+    if (op$verb != "mutate") next  # group_by records no column
     for (nm in names(op$cols)) {
       e <- rlang::quo_get_expr(op$cols[[nm]])
       e_str <- paste(deparse(e), collapse = " ")
