@@ -27,7 +27,7 @@ derived columns, because they are real formulas, not pasted values.
 library(magic.table)
 library(dplyr)
 
-df <- tibble::tibble(
+df <- data.frame(
   region = c("E", "W", "S"),
   sales  = c(120, 80, 60),
   cost   = c( 40, 30, 20)

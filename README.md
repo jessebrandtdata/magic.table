@@ -31,10 +31,10 @@ library(dplyr)
 
 ss <- googlesheets4::gs4_create("Q1 sales")
 
-tibble::tibble(region = c("E", "W"), sales = c(120, 80), cost = c(40, 30)) |>
+data.frame(region = c("E", "W"), sales = c(120, 80), cost = c(40, 30)) |>
   magic.table() |>
-  mutate(margin     = sales - cost,     # -> =(B2)-(C2), …
-         margin_pct = margin / sales) |># -> =(D2)/(B2), …
+  mutate(margin     = sales - cost,      # produces =(B2)-(C2), …
+         margin_pct = margin / sales) |> # produces =(D2)/(B2), …
   write_sheet(ss, sheet = "Sales", start_row = 1)
 ```
 
@@ -43,7 +43,7 @@ recalculates the formulas on open, and Google Sheets imports the file with
 them intact:
 
 ```r
-mt <- tibble::tibble(region = c("E", "W"), sales = c(120, 80), cost = c(40, 30)) |>
+mt <- data.frame(region = c("E", "W"), sales = c(120, 80), cost = c(40, 30)) |>
   magic.table() |>
   mutate(margin = sales - cost) |>
   write_excel("q1-sales.xlsx", sheet = "Sales")
