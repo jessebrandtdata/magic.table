@@ -62,6 +62,7 @@ write_excel <- function(x, path, sheet = "Sheet1", start_row = 1L,
     stop("`overwrite` must be a single TRUE or FALSE.", call. = FALSE)
   }
 
+  .check_join_targets(x, "excel", function(t) .same_path(t, path), sheet)
   cells <- as_sheet_cells(x, start_row = start_row)
   start_row <- as.integer(start_row)
 
@@ -80,8 +81,14 @@ write_excel <- function(x, path, sheet = "Sheet1", start_row = 1L,
 
   .xlsx_write_cells(cells, path, sheet, start_row)
   x$backend <- list(type = "excel", path = path, sheet = sheet,
-                    start_row = start_row, snapshot = .file_snapshot(path))
+                    start_row = start_row, snapshot = .file_snapshot(path),
+                    written = .written_state(x))
   invisible(x)
+}
+
+# Do two paths name the same file?
+.same_path <- function(a, b) {
+  identical(normalizePath(a, mustWork = FALSE), normalizePath(b, mustWork = FALSE))
 }
 
 # Content hash of the file on disk: the no-clobber snapshot for this backend.

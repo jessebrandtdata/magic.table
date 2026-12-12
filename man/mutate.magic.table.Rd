@@ -4,12 +4,15 @@
 \alias{mutate.magic.table}
 \title{Record pending formula columns on a magic.table}
 \usage{
-\method{mutate}{magic.table}(.data, ...)
+\method{mutate}{magic.table}(.data, ..., .by = NULL)
 }
 \arguments{
 \item{.data}{A \link{magic.table}.}
 
 \item{...}{Named expressions, e.g. \code{margin = sales - cost}.}
+
+\item{.by}{Columns to group by for this mutate only, as in
+\code{\link[dplyr:mutate]{dplyr::mutate()}}. Not allowed on a table that is already grouped.}
 }
 \value{
 The input \code{magic.table} with one additional recorded mutate op.
@@ -19,4 +22,11 @@ S3 method for \code{\link[dplyr:mutate]{dplyr::mutate()}}. Captures the supplied
 quosures without evaluating them; translation to Sheets formulas happens
 at \code{\link[=write_sheet]{write_sheet()}} / \code{\link[=as_sheet_cells]{as_sheet_cells()}} time. The captured expressions are
 the column provenance — the record of how each derived column was computed.
+}
+\details{
+As in dplyr, a column name inside an expression stands for the whole
+column. Row-by-row functions (\code{sales - cost}) become per-row formulas;
+whole-column functions (\code{sum(sales)}, \code{cumsum(sales)}, \code{lag(sales)}) become
+formulas over the column's range, per group when the table is grouped
+(\link[dplyr:group_by]{group_by()} or \code{.by}).
 }

@@ -1,8 +1,8 @@
-car	mpg	hp	wt	cyl	power_to_weight	mpg_vs_avg
-Mazda RX4	21	110	2.62	6	=(C2)/(D2)	=(B2)/(AVERAGE(B$2:B$7))
-Mazda RX4 Wag	21	110	2.875	6	=(C3)/(D3)	=(B3)/(AVERAGE(B$2:B$7))
-Datsun 710	22.8	93	2.32	4	=(C4)/(D4)	=(B4)/(AVERAGE(B$2:B$7))
-Hornet 4 Drive	21.4	110	3.215	6	=(C5)/(D5)	=(B5)/(AVERAGE(B$2:B$7))
-Hornet Sportabout	18.7	175	3.44	8	=(C6)/(D6)	=(B6)/(AVERAGE(B$2:B$7))
-Valiant	18.1	105	3.46	6	=(C7)/(D7)	=(B7)/(AVERAGE(B$2:B$7))
-Average	=AVERAGE(B2:B7)	=AVERAGE(C2:C7)	=AVERAGE(D2:D7)	=AVERAGE(E2:E7)		
+car	mpg	hp	wt	cyl	power_to_weight	mpg_vs_avg	hp_share_in_cyl	car_in_cyl	running_wt	mpg_change	engine
+Mazda RX4	21	110	2.62	6	=(C2)/(D2)	=(B2)/(AVERAGE($B$2:$B$7))	=(C2)/(SUMIFS($C$2:$C$7,$E$2:$E$7,E2))	=COUNTIFS($E$2:$E2,E2)	=SUM($D$2:$D2)	=(B2)-(NA())	=INDEX('Engines'!$B$2:$B$4,MATCH(E2,'Engines'!$A$2:$A$4,0))
+Mazda RX4 Wag	21	110	2.875	6	=(C3)/(D3)	=(B3)/(AVERAGE($B$2:$B$7))	=(C3)/(SUMIFS($C$2:$C$7,$E$2:$E$7,E3))	=COUNTIFS($E$2:$E3,E3)	=SUM($D$2:$D3)	=(B3)-(B2)	=INDEX('Engines'!$B$2:$B$4,MATCH(E3,'Engines'!$A$2:$A$4,0))
+Datsun 710	22.8	93	2.32	4	=(C4)/(D4)	=(B4)/(AVERAGE($B$2:$B$7))	=(C4)/(SUMIFS($C$2:$C$7,$E$2:$E$7,E4))	=COUNTIFS($E$2:$E4,E4)	=SUM($D$2:$D4)	=(B4)-(B3)	=INDEX('Engines'!$B$2:$B$4,MATCH(E4,'Engines'!$A$2:$A$4,0))
+Hornet 4 Drive	21.4	110	3.215	6	=(C5)/(D5)	=(B5)/(AVERAGE($B$2:$B$7))	=(C5)/(SUMIFS($C$2:$C$7,$E$2:$E$7,E5))	=COUNTIFS($E$2:$E5,E5)	=SUM($D$2:$D5)	=(B5)-(B4)	=INDEX('Engines'!$B$2:$B$4,MATCH(E5,'Engines'!$A$2:$A$4,0))
+Hornet Sportabout	18.7	175	3.44	8	=(C6)/(D6)	=(B6)/(AVERAGE($B$2:$B$7))	=(C6)/(SUMIFS($C$2:$C$7,$E$2:$E$7,E6))	=COUNTIFS($E$2:$E6,E6)	=SUM($D$2:$D6)	=(B6)-(B5)	=INDEX('Engines'!$B$2:$B$4,MATCH(E6,'Engines'!$A$2:$A$4,0))
+Valiant	18.1	105	3.46	6	=(C7)/(D7)	=(B7)/(AVERAGE($B$2:$B$7))	=(C7)/(SUMIFS($C$2:$C$7,$E$2:$E$7,E7))	=COUNTIFS($E$2:$E7,E7)	=SUM($D$2:$D7)	=(B7)-(B6)	=INDEX('Engines'!$B$2:$B$4,MATCH(E7,'Engines'!$A$2:$A$4,0))
+Average	=AVERAGE(B2:B7)	=AVERAGE(C2:C7)	=AVERAGE(D2:D7)	=AVERAGE(E2:E7)							
