@@ -4,7 +4,7 @@
 \alias{register_sheet_translator}
 \title{Register or remove a Sheets-formula translator}
 \usage{
-register_sheet_translator(name, fn)
+register_sheet_translator(name, fn, quoted = FALSE)
 }
 \arguments{
 \item{name}{Single non-empty character string. The R call head to
@@ -12,10 +12,44 @@ translate (e.g. \code{"pmax"}, \code{"paste0"}).}
 
 \item{fn}{A function \verb{function(args, ctx) -> character(1)} that returns a
 formula fragment, or \code{NULL} to remove the translator.}
+
+\item{quoted}{Single logical. If \code{TRUE}, \code{fn} receives its arguments as
+unevaluated expressions instead of translated cells. Defaults to \code{FALSE}.}
 }
 \value{
 Invisibly, the previous translator at \code{name} (or \code{NULL}).
 }
 \description{
-Register or remove a Sheets-formula translator
+A translator turns one R call into a formula fragment. By default it works
+row by row: it receives its arguments already translated to the current
+row's cells (\code{sales - cost} reaches \code{-} as \code{list("B2", "C2")}). A translator
+registered with \code{quoted = TRUE} instead receives its arguments as the
+unevaluated R expressions, so it can decide what a column name means: the
+current cell, the whole column, or a running range. That is how the
+built-in whole-column functions (\code{sum()}, \code{cumsum()}, \code{lag()}, ...) work.
+}
+\details{
+\code{ctx} carries \code{schema} (column name to letter), \code{row_n} (the current
+sheet row), \code{first_row} and \code{last_row} (the data rows), and \code{groups} (the
+\link[dplyr:group_by]{group_by()} columns in effect). For quoted translators
+it also carries helpers:
+\itemize{
+\item \code{ctx$cell(expr, row = ctx$row_n)}: translate an expression at a row.
+\item \code{ctx$range(col, to = NULL)}: the column's data range, \verb{$B$2:$B$9}; with
+\code{to}, the running range \verb{$B$2:$B5}.
+\item \code{ctx$group_criteria(to = NULL)}: the criteria arguments of a
+\code{SUMIFS}-family call that keep the current row's group.
+\item \code{ctx$group_rows()}: the sheet rows in the current row's group.
+}
+}
+\examples{
+# A whole-column spread: the column's MAX minus its MIN.
+register_sheet_translator("spread", function(args, ctx) {
+  r <- ctx$range(args[[1]])
+  paste0("MAX(", r, ")-MIN(", r, ")")
+}, quoted = TRUE)
+magic.table(data.frame(sales = c(3, 1, 2))) |>
+  dplyr::mutate(width = spread(sales)) |>
+  as_sheet_cells()
+register_sheet_translator("spread", NULL)
 }

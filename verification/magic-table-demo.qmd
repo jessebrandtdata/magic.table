@@ -20,8 +20,9 @@ derived columns land as **live formulas**, not pasted-in numbers. Edit a source
 cell in the sheet and the derived cells recompute, because they really are
 `=`-formulas.
 
-This walkthrough builds a small table, records two derived columns, inspects
-their provenance, and writes two spreadsheet artifacts you can open or paste — no
+This walkthrough builds a small table, records derived columns (row-by-row,
+whole-column, per-group, and a lookup into a second sheet), inspects their
+provenance, and writes two spreadsheet artifacts you can open or paste — no
 Google account, no auth, no token.
 
 ## Install
@@ -67,54 +68,87 @@ mt <- magic.table(df)
 mt
 ```
 
+## A lookup table on its own sheet
+
+A lookup (`left_join()`) points its formulas at the sheet where the other
+table lives, so that table is written first. Here it names each cylinder count.
+
+```{r}
+#| label: engines
+unlink("demo-formulas.xlsx")               # start the workbook fresh
+engines_df <- data.frame(cyl = c(4, 6, 8), engine = c("four", "six", "eight"))
+engines <- magic.table(engines_df) |>
+  write_excel("demo-formulas.xlsx", sheet = "Engines")
+```
+
 ## Record derived columns with `mutate()`
 
 Here's the twist: `mutate()` on a magic.table does **not** compute. It *records*
-each expression. `power_to_weight` is plain arithmetic across two columns;
-`mpg_vs_avg` is a ratio against the column mean (more on that aggregate below).
+each expression. The pipeline below is ordinary dplyr, written once as a
+function so the same code can run on the magic.table here and on the plain data
+frame at the end, where dplyr computes the values to compare against:
+
+- `power_to_weight` is plain arithmetic across two columns, row by row.
+- `mpg_vs_avg` divides by `mean(mpg)`, the whole column's mean.
+- `hp_share_in_cyl` and `car_in_cyl` are computed within each cylinder group.
+- `running_wt` and `mpg_change` run down the rows (`cumsum()`, `lag()`).
+- `engine` is looked up from the Engines sheet by `cyl`.
 
 ```{r}
 #| label: mutate
-mt <- mt |>
-  mutate(
-    power_to_weight = hp / wt,
-    mpg_vs_avg      = mpg / mean(mpg)
-  )
+derive <- function(tbl, engines) {
+  tbl |>
+    mutate(
+      power_to_weight = hp / wt,
+      mpg_vs_avg      = mpg / mean(mpg)
+    ) |>
+    group_by(cyl) |>
+    mutate(
+      hp_share_in_cyl = hp / sum(hp),
+      car_in_cyl      = row_number()
+    ) |>
+    ungroup() |>
+    mutate(
+      running_wt = cumsum(wt),
+      mpg_change = mpg - lag(mpg)
+    ) |>
+    left_join(engines, by = "cyl")
+}
+
+mt <- derive(mt, engines)
 mt
 ```
 
-Notice the printout still reports the two recorded ops — the values haven't been
+Notice the printout reports the recorded ops — the values haven't been
 materialized yet.
 
 ## See the provenance
 
 `provenance()` is what "recorded computation" buys you: for every column it tells
-you whether it's an original `source` column or one `computed` from an
-expression — and hands you that expression back. This is derived on demand; no
-extra state is stored.
+you whether it's an original `source` column, one `computed` from an
+expression, or one `joined` in from another sheet — and hands you that
+expression back. This is derived on demand; no extra state is stored.
 
 ```{r}
 #| label: provenance
 provenance(mt)
 ```
 
-## Teach the dialect a new function
+## Row-by-row and whole-column functions
 
-The built-in translator turns a bare column reference into the **current row's**
-cell (`mpg` → `B2` on row 2), so on its own it can't express an aggregate over a
-whole column. `register_sheet_translator()` is the extension point: we teach it
-that `mean(col)` should become an absolute-range `AVERAGE`.
+As in dplyr, a column name inside `mutate()` stands for the whole column.
+Row-by-row functions (`hp / wt`) become one formula per row over that row's
+cells. Whole-column functions become formulas over the column's range:
+`mean(mpg)` is `AVERAGE($B$2:$B$7)`, `cumsum(wt)` is a running
+`SUM($D$2:$D2)`, and under `group_by(cyl)` the sum turns into `SUMIFS` over the
+rows that share the current row's `cyl`. `register_sheet_translator()` remains
+the extension point for functions the dialect doesn't know yet.
 
 ```{r}
 #| label: translator
 start_row      <- 1L                       # header row
 data_first_row <- start_row + 1L           # first data row
 data_last_row  <- data_first_row + nrow(df) - 1L
-
-register_sheet_translator("mean", function(args, ctx) {
-  col <- sub("[0-9]+$", "", args[[1]])     # "B2" -> "B"
-  sprintf("AVERAGE(%s$%d:%s$%d)", col, data_first_row, col, data_last_row)
-})
 ```
 
 ## Materialize the A1 formula grid
@@ -180,7 +214,9 @@ openxlsx::saveWorkbook(wb, "demo-formulas.xlsx", overwrite = TRUE)
 ### `demo-paste.tsv` — copy-paste route
 
 The same grid as tab-separated text, formula cells as literal `=...` strings, so
-you can paste it straight into a sheet.
+you can paste it straight into a sheet. The `engine` column looks up the
+Engines sheet, which a paste does not bring along, so it shows `#REF!` there;
+open the `.xlsx` to see it work.
 
 ```{r}
 #| label: tsv
@@ -206,15 +242,16 @@ The derived cells should evaluate to these (computed eagerly in R for comparison
 
 ```{r}
 #| label: expected
-expected <- data.frame(
-  car             = df$car,
-  power_to_weight = round(df$hp / df$wt, 4),
-  mpg_vs_avg      = round(df$mpg / mean(df$mpg), 4)
-)
+expected <- derive(df, engines_df) |>
+  mutate(across(where(is.numeric), \(x) round(x, 4))) |>
+  select(car, power_to_weight:engine)
 expected
 
 round(sapply(df[c("mpg", "hp", "wt", "cyl")], mean), 4)  # the "Average" row
 ```
+
+`mpg_change` is `NA` on the first row, as `lag()` has nothing above it; the
+sheet shows `#N/A` there.
 
 If those match what the sheet shows, the offline translation is faithful — and
 every derived cell is a live formula, so editing a source number recomputes it.

@@ -112,25 +112,72 @@ mt <- mt |>
 mt <- write_excel(mt, path, sheet = "Sales", overwrite = TRUE)
 ```
 
+## Whole columns, groups and lookups
+
+As in dplyr, a column name inside `mutate()` stands for the whole column.
+Row-by-row functions (`sales - cost`) become one formula per row over that
+row's cells. Whole-column functions become formulas over the column's data
+range, and after `group_by()` over the rows that share the current row's
+group:
+
+```{r columns, eval = TRUE}
+df |>
+  magic.table() |>
+  mutate(share   = sales / sum(sales),
+         running = cumsum(sales),
+         change  = sales - lag(sales)) |>
+  as_sheet_cells()
+
+df |>
+  magic.table() |>
+  group_by(region) |>
+  mutate(share = sales / sum(sales)) |>
+  as_sheet_cells()
+```
+
+The whole-column functions are `sum`, `mean`, `min`, `max`, `median`, `sd`,
+`var`, `prod`, `n`, `cumsum`, `cummean`, `cummin`, `cummax`, `lag`, `lead`,
+`row_number` and `min_rank`. `lag()` past the first row is `NA()`, the
+spreadsheet's missing value.
+
+`left_join()` looks columns up from another magic.table that has already been
+written, as `INDEX`/`MATCH` formulas into its sheet. Write the result to
+another sheet of the same workbook:
+
+```{r join, eval = TRUE}
+path <- tempfile(fileext = ".xlsx")
+targets <- data.frame(region = c("E", "W", "S"), target = c(100, 90, 50)) |>
+  magic.table() |>
+  write_excel(path, sheet = "Targets")
+
+df |>
+  magic.table() |>
+  left_join(targets, by = "region") |>
+  mutate(vs_target = sales / target) |>
+  as_sheet_cells()
+```
+
 ## Extending the translator
 
-The default dialect covers arithmetic, comparisons, logical operators,
-`ifelse`, and a small set of math and predicate functions (`abs`, `round`,
-`sqrt`, `pmin`, `pmax`, `is.na`). A bare column name becomes the current
-row's cell, so whole-column aggregates are not built in. Anything else errors
-with a hint pointing at `register_sheet_translator()`, which takes the already
-translated arguments and returns a formula fragment:
+Beyond the whole-column functions above, the dialect covers arithmetic,
+comparisons, logical operators, `ifelse`/`if_else`/`case_when`, `coalesce`,
+`between`, `%in%`, and math and text functions (`abs`, `round`, `sqrt`,
+`log`, `exp`, `floor`, `ceiling`, `%%`, `paste`, `substr`, `nchar`, ...).
+Anything else errors with a hint pointing at `register_sheet_translator()`.
+A translator takes the already translated arguments and returns a formula
+fragment; with `quoted = TRUE` it takes the unevaluated expressions instead
+and can build ranges from them:
 
-```{r register}
-register_sheet_translator("paste0", function(args, ctx) {
-  paste(args, collapse = "&")
-})
+```{r register, eval = TRUE}
+register_sheet_translator("spread", function(args, ctx) {
+  r <- ctx$range(args[[1]])
+  paste0("MAX(", r, ")-MIN(", r, ")")
+}, quoted = TRUE)
 
-# a column-wide mean over data rows 2..4 (the header is row 1)
-register_sheet_translator("mean", function(args, ctx) {
-  col <- sub("[0-9]+$", "", args[[1]])
-  sprintf("AVERAGE(%s$2:%s$4)", col, col)
-})
+df |>
+  magic.table() |>
+  mutate(width = spread(sales)) |>
+  as_sheet_cells()
 ```
 
 ## Eager summary tables

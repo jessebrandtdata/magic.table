@@ -57,6 +57,36 @@ Preview the cells that *would* be written — no auth, no network — with
 `as_sheet_cells()`. Extend the R→spreadsheet dialect with
 `register_sheet_translator()`.
 
+## Whole columns, groups and lookups
+
+As in dplyr, a column name inside `mutate()` stands for the whole column.
+Row-by-row functions become one formula per row; whole-column functions
+become formulas over the column's range, per group after `group_by()`, and
+`left_join()` looks columns up from another written sheet:
+
+```r
+path <- "q1.xlsx"
+prices <- data.frame(sku = c("a", "b"), price = c(3, 5)) |>
+  magic.table() |>
+  write_excel(path, sheet = "Prices")
+
+data.frame(region = c("E", "W", "E"), sku = c("a", "b", "b"), qty = c(4, 1, 2)) |>
+  magic.table() |>
+  left_join(prices, by = "sku") |>          # price produces =INDEX('Prices'!$B$2:$B$3,MATCH(B2,'Prices'!$A$2:$A$3,0))
+  mutate(total = qty * price,               # produces =(C2)*(D2)
+         running = cumsum(total)) |>        # produces =SUM($E$2:$E2)
+  group_by(region) |>
+  mutate(share = total / sum(total)) |>     # produces =(E2)/(SUMIFS($E$2:$E$4,$A$2:$A$4,A2))
+  write_excel(path, sheet = "Orders")
+```
+
+Whole-column functions: `sum`, `mean`, `min`, `max`, `median`, `sd`, `var`,
+`prod`, `n`, `cumsum`, `cummean`, `cummin`, `cummax`, `lag`, `lead`,
+`row_number`, `min_rank`. Row-by-row ones include arithmetic, comparisons,
+`ifelse`/`if_else`/`case_when`, `coalesce`, `between`, `%in%`, `abs`, `round`,
+`log`, `exp`, `floor`, `ceiling`, `%%`, `paste`/`paste0`, `substr`, `nchar`,
+`toupper`/`tolower`.
+
 ## Eager summary tables
 
 The original helper writes a data table flanked by live-formula summary rows:
